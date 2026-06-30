@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SmartCup – Stadium Intelligence Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f0f4f8;
+    --sidebar: #ffffff;
+    --card: #ffffff;
+    --card2: #f8fafc;
+    --border: #e2e8f0;
+    --accent: #0284c7;
+    --accent2: #7c3aed;
+    --gold: #d97706;
+    --green: #059669;
+    --red: #dc2626;
+    --orange: #ea580c;
+    --text: #0f172a;
+    --muted: #64748b;
+    --low: #059669;
+    --med: #d97706;
+    --high: #ea580c;
+    --crit: #dc2626;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); display: flex; height: 100vh; overflow: hidden; }
+
+  /* SIDEBAR */
+  .sidebar {
+    width: 220px; min-width: 220px; background: var(--sidebar);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; padding: 0; overflow-y: auto;
+    box-shadow: 2px 0 8px rgba(0,0,0,0.06);
+  }
+  .sidebar-logo {
+    padding: 20px 16px 16px; border-bottom: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .logo-cup { font-size: 22px; font-weight: 800; color: var(--accent); letter-spacing: -0.5px; }
+  .logo-sub { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .logo-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.3);
+    border-radius: 4px; padding: 3px 7px; width: fit-content; margin-top: 4px;
+  }
+  .logo-badge span { font-size: 9px; color: var(--gold); font-weight: 700; letter-spacing: 0.5px; }
+  .rings { display: flex; gap: 1px; }
+  .ring { width: 10px; height: 10px; border-radius: 50%; border: 2px solid; }
+  .ring:nth-child(1) { border-color: #3b82f6; }
+  .ring:nth-child(2) { border-color: #f59e0b; }
+  .ring:nth-child(3) { border-color: #ef4444; }
+  .ring:nth-child(4) { border-color: #10b981; }
+  .ring:nth-child(5) { border-color: #a855f7; }
+
+  .nav { padding: 12px 0; flex: 1; }
+  .nav-section { padding: 8px 16px 4px; font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 16px; cursor: pointer; font-size: 13px; color: var(--muted);
+    transition: all 0.15s; border-left: 3px solid transparent;
+  }
+  .nav-item:hover { background: rgba(2,132,199,0.05); color: var(--text); }
+  .nav-item.active { background: rgba(2,132,199,0.08); color: var(--accent); border-left-color: var(--accent); }
+  .nav-icon { font-size: 15px; width: 18px; text-align: center; }
+  .nav-badge {
+    margin-left: auto; background: var(--red); color: white;
+    font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 8px;
+  }
+
+  .sidebar-footer {
+    padding: 14px 16px; border-top: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+  .status-row { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--green); }
+  .privacy-note { font-size: 10px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+
+  /* MAIN */
+  .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* TOPBAR */
+  .topbar {
+    background: #ffffff; border-bottom: 1px solid var(--border);
+    padding: 0 24px; height: 56px; display: flex; align-items: center; gap: 16px; flex-shrink: 0;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+  }
+  .topbar-venue {
+    font-size: 15px; font-weight: 700; color: var(--text);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .topbar-venue select {
+    background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    font-size: 14px; font-weight: 600; padding: 4px 8px; border-radius: 6px; cursor: pointer;
+  }
+  .topbar-sep { color: var(--border); font-size: 18px; }
+  .topbar-time { font-size: 12px; color: var(--muted); }
+  .topbar-live {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3);
+    border-radius: 20px; padding: 4px 10px; font-size: 11px; color: var(--green); font-weight: 600;
+  }
+  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 1.5s infinite; }
+  .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+  .topbar-user { font-size: 12px; color: var(--muted); }
+  .topbar-avatar {
+    width: 30px; height: 30px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; color: white;
+  }
+  .event-tag {
+    background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.3);
+    border-radius: 4px; padding: 3px 8px; font-size: 10px; color: var(--gold); font-weight: 600;
+  }
+
+  /* CONTENT */
+  .content { flex: 1; overflow-y: auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 18px; }
+
+  /* KPI CARDS */
+  .kpi-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  .kpi-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; position: relative; overflow: hidden;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+  .kpi-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--accent), transparent);
+  }
+  .kpi-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; }
+  .kpi-value { font-size: 22px; font-weight: 800; color: var(--text); line-height: 1; }
+  .kpi-delta { font-size: 10px; display: flex; align-items: center; gap: 3px; }
+  .kpi-delta.up { color: var(--green); }
+  .kpi-delta.down { color: var(--red); }
+  .kpi-delta.good-down { color: var(--green); }
+  .kpi-icon { position: absolute; top: 12px; right: 14px; font-size: 18px; opacity: 0.2; }
+
+  /* ALERT BANNER */
+  .alert-banner {
+    background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3);
+    border-radius: 8px; padding: 10px 16px;
+    display: flex; align-items: center; gap: 10px; font-size: 12px;
+  }
+  .alert-banner .alert-icon { font-size: 16px; }
+  .alert-banner strong { color: var(--red); }
+  .alert-banner span { color: var(--muted); }
+
+  /* GRID LAYOUT */
+  .grid-2-3 { display: grid; grid-template-columns: 2fr 3fr; gap: 18px; }
+  .grid-3-2 { display: grid; grid-template-columns: 3fr 2fr; gap: 18px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+
+  /* CARD */
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+  .card-header {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;
+  }
+  .card-title { font-size: 13px; font-weight: 700; color: var(--text); }
+  .card-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .card-badge {
+    font-size: 10px; padding: 3px 8px; border-radius: 12px; font-weight: 600;
+  }
+  .badge-live { background: rgba(16,185,129,0.15); color: var(--green); border: 1px solid rgba(16,185,129,0.3); }
+  .badge-now { background: rgba(0,198,255,0.12); color: var(--accent); border: 1px solid rgba(0,198,255,0.25); }
+
+  /* STADIUM HEATMAP */
+  .stadium-wrap { position: relative; display: flex; justify-content: center; align-items: center; }
+  .stadium-wrap svg { width: 100%; max-width: 280px; }
+
+  /* LEGEND */
+  .heat-legend { display: flex; align-items: center; gap: 6px; margin-top: 10px; justify-content: center; }
+  .heat-legend span { font-size: 10px; color: var(--muted); }
+  .heat-bar {
+    height: 8px; flex: 1; border-radius: 4px;
+    background: linear-gradient(90deg, #10b981, #f59e0b, #f97316, #ef4444);
+  }
+
+  /* SECTION TABLE */
+  .section-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .section-table th { color: var(--muted); font-weight: 600; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+  .section-table td { padding: 8px 8px; border-bottom: 1px solid rgba(36,49,80,0.5); color: var(--text); }
+  .section-table tr:last-child td { border-bottom: none; }
+  .section-table tr:hover td { background: rgba(0,198,255,0.04); }
+  .trend-up { color: var(--green); font-size: 12px; }
+  .trend-down { color: var(--red); font-size: 12px; }
+  .demand-pill {
+    display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700;
+  }
+  .d-low { background: rgba(16,185,129,0.15); color: var(--low); }
+  .d-med { background: rgba(245,158,11,0.15); color: var(--med); }
+  .d-high { background: rgba(249,115,22,0.15); color: var(--high); }
+  .d-crit { background: rgba(239,68,68,0.15); color: var(--crit); }
+
+  /* ALERTS */
+  .alert-list { display: flex; flex-direction: column; gap: 8px; }
+  .alert-item {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 10px 12px; border-radius: 8px; border: 1px solid;
+    font-size: 12px;
+  }
+  .alert-item.critical { background: rgba(239,68,68,0.08); border-color: rgba(239,68,68,0.25); }
+  .alert-item.warning { background: rgba(249,115,22,0.08); border-color: rgba(249,115,22,0.25); }
+  .alert-item.info { background: rgba(0,198,255,0.06); border-color: rgba(0,198,255,0.2); }
+  .alert-item.success { background: rgba(16,185,129,0.06); border-color: rgba(16,185,129,0.2); }
+  .alert-icon-wrap { font-size: 15px; margin-top: 1px; flex-shrink: 0; }
+  .alert-content { flex: 1; }
+  .alert-title { font-weight: 700; color: var(--text); }
+  .alert-desc { color: var(--muted); margin-top: 2px; font-size: 11px; }
+  .alert-time { font-size: 10px; color: var(--muted); flex-shrink: 0; margin-top: 2px; }
+
+  /* RECOMMENDED ACTIONS */
+  .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .action-item {
+    background: var(--card2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 12px; display: flex; align-items: center; gap: 10px; cursor: pointer;
+    transition: all 0.15s; font-size: 12px;
+  }
+  .action-item:hover { border-color: var(--accent); background: rgba(0,198,255,0.06); }
+  .action-icon { font-size: 18px; }
+  .action-text strong { display: block; font-size: 12px; color: var(--text); }
+  .action-text span { font-size: 10px; color: var(--muted); }
+  .action-btn {
+    margin-left: auto; background: var(--accent); color: var(--bg);
+    font-size: 10px; font-weight: 700; padding: 4px 10px; border-radius: 6px;
+    border: none; cursor: pointer; white-space: nowrap;
+  }
+  .action-btn.dispatched { background: var(--green); }
+  .action-btn.secondary { background: var(--card2); color: var(--muted); border: 1px solid var(--border); }
+
+  /* SUSTAINABILITY */
+  .sustain-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .sustain-item { text-align: center; }
+  .sustain-num { font-size: 26px; font-weight: 800; color: var(--green); }
+  .sustain-label { font-size: 10px; color: var(--muted); margin-top: 3px; }
+  .sustain-bar { height: 4px; background: var(--border); border-radius: 2px; margin-top: 8px; overflow: hidden; }
+  .sustain-fill { height: 100%; border-radius: 2px; background: var(--green); transition: width 1s ease; }
+
+  /* PROGRESS RING */
+  .ring-wrap { display: flex; justify-content: center; align-items: center; position: relative; }
+  .ring-wrap canvas { position: absolute; }
+  .ring-center { text-align: center; z-index: 1; }
+  .ring-center .big { font-size: 22px; font-weight: 800; color: var(--green); }
+  .ring-center .small { font-size: 10px; color: var(--muted); }
+
+  /* FORECAST BAR */
+  .forecast-bars { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+  .forecast-row { display: flex; align-items: center; gap: 10px; font-size: 11px; }
+  .forecast-label { width: 50px; color: var(--muted); flex-shrink: 0; }
+  .forecast-bar-wrap { flex: 1; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+  .forecast-bar-fill { height: 100%; border-radius: 4px; transition: width 1.5s ease; }
+  .forecast-val { width: 40px; text-align: right; color: var(--text); font-weight: 600; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* PULSE ANIMATION FOR LIVE DATA */
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  .fade-in { animation: fadeIn 0.4s ease; }
+
+  /* RESPONSIVE FOR SMALLER SCREENS */
+  @media (max-width: 1400px) {
+    .kpi-row { grid-template-columns: repeat(3, 1fr); }
+    .grid-2-3, .grid-3-2 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<nav class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-cup">⬡ SmartCup</div>
+    <div class="logo-sub">Smart Cup Holder Network</div>
+    <div class="logo-badge">
+      <div class="rings">
+        <div class="ring"></div>
+        <div class="ring"></div>
+        <div class="ring"></div>
+        <div class="ring"></div>
+        <div class="ring"></div>
+      </div>
+      <span>BRISBANE 2032</span>
+    </div>
+  </div>
+
+  <div class="nav">
+    <div class="nav-section">Analytics</div>
+    <div class="nav-item active" onclick="setNav(this)"><span class="nav-icon">📊</span> Overview</div>
+    <div class="nav-item" onclick="setNav(this)"><span class="nav-icon">🥤</span> Consumption</div>
+    <div class="nav-item" onclick="setNav(this)"><span class="nav-icon">👥</span> Crowd Flow</div>
+    <div class="nav-item" onclick="setNav(this)"><span class="nav-icon">🚻</span> Facilities</div>
+
+    <div class="nav-section">Operations</div>
+    <div class="nav-item" onclick="setNav(this)">
+      <span class="nav-icon">⚙️</span> Operations
+      <span class="nav-badge">4</span>
+    </div>
+    <div class="nav-item" onclick="setNav(this)"><span class="nav-icon">♻️</span> Sustainability</div>
+
+    <div class="nav-section">System</div>
+    <div class="nav-item" onclick="setNav(this)">
+      <span class="nav-icon">🔔</span> Alerts
+      <span class="nav-badge">2</span>
+    </div>
+    <div class="nav-item" onclick="setNav(this)"><span class="nav-icon">📋</span> Reports</div>
+    <div class="nav-item" onclick="setNav(this)"><span class="nav-icon">⚙</span> Settings</div>
+  </div>
+
+  <div class="sidebar-footer">
+    <div class="status-row"><div class="status-dot"></div> All systems operational</div>
+    <div style="font-size:10px; color:var(--muted);">1,248 / 1,300 holders online (96%)</div>
+    <div class="privacy-note">🔒 Data is 100% anonymous</div>
+  </div>
+</nav>
+
+<!-- MAIN CONTENT -->
+<div class="main">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-venue">
+      <select onchange="updateVenue(this.value)">
+        <option value="suncorp">Suncorp Stadium</option>
+        <option value="gabba">The Gabba</option>
+        <option value="cbus">Cbus Super Stadium</option>
+        <option value="sunshine">Sunshine Coast Stadium</option>
+      </select>
+    </div>
+    <div class="topbar-sep">|</div>
+    <div class="topbar-live"><div class="live-dot"></div> LIVE</div>
+    <div class="topbar-time" id="live-time"></div>
+    <div class="event-tag">🏅 BRISBANE 2032 — Athletics Day 3</div>
+    <div class="topbar-right">
+      <div class="topbar-user">Ops Manager</div>
+      <div class="topbar-avatar">OM</div>
+    </div>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content">
+
+    <!-- KPI CARDS -->
+    <div class="kpi-row">
+      <div class="kpi-card">
+        <div class="kpi-icon">🥤</div>
+        <div class="kpi-label">Active Cups</div>
+        <div class="kpi-value" id="kpi-cups">28,450</div>
+        <div class="kpi-delta up" id="kpi-cups-d">▲ 12% vs last hour</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon">💧</div>
+        <div class="kpi-label">Total Beverages</div>
+        <div class="kpi-value" id="kpi-bev">46,230</div>
+        <div class="kpi-delta up" id="kpi-bev-d">▲ 8% vs last hour</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon">⏱</div>
+        <div class="kpi-label">F&B Wait Time</div>
+        <div class="kpi-value" id="kpi-wait">3.4<span style="font-size:13px;font-weight:400;color:var(--muted)">min</span></div>
+        <div class="kpi-delta good-down" id="kpi-wait-d">▼ 19% vs last hour</div>
+      </div>
+      <div class="kpi-card" style="--border-top: var(--orange);">
+        <div class="kpi-icon">🚻</div>
+        <div class="kpi-label">Restroom Demand</div>
+        <div class="kpi-value" id="kpi-rest" style="color:var(--orange); font-size:16px; padding-top:4px;">HIGH</div>
+        <div class="kpi-delta" style="color:var(--orange);" id="kpi-rest-d">▲ Rising — act now</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon">♻️</div>
+        <div class="kpi-label">Cups Returned</div>
+        <div class="kpi-value" id="kpi-ret">72<span style="font-size:14px;font-weight:400;color:var(--muted)">%</span></div>
+        <div class="kpi-delta up" id="kpi-ret-d">▲ 9% vs last game</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon">📡</div>
+        <div class="kpi-label">Holders Online</div>
+        <div class="kpi-value" id="kpi-holders">1,248</div>
+        <div class="kpi-delta up">96% of network</div>
+      </div>
+    </div>
+
+    <!-- ALERT BANNER -->
+    <div class="alert-banner" id="alert-banner">
+      <div class="alert-icon">🚨</div>
+      <div><strong>CRITICAL — Section B1:</strong> <span>Beverage stockout predicted in 6 min · Food Kiosk 104 queue exceeding 12 min · Cleaning required in Toilets 103 · </span><strong>4 actions pending</strong></div>
+    </div>
+
+    <!-- ROW 2: Stadium Heatmap + Charts -->
+    <div class="grid-2-3">
+      <!-- Stadium Heatmap -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Live Stadium Overview</div>
+            <div class="card-sub">Demand pressure by section</div>
+          </div>
+          <span class="card-badge badge-live">● LIVE</span>
+        </div>
+        <div class="stadium-wrap">
+          <svg id="stadium-svg" viewBox="0 0 300 250" xmlns="http://www.w3.org/2000/svg">
+            <!-- Outer oval -->
+            <ellipse cx="150" cy="125" rx="140" ry="110" fill="#e8edf2" stroke="#cbd5e1" stroke-width="1.5"/>
+            <!-- Field -->
+            <ellipse cx="150" cy="125" rx="65" ry="50" fill="#064e3b" stroke="#059669" stroke-width="1"/>
+            <ellipse cx="150" cy="125" rx="40" ry="30" fill="none" stroke="#059669" stroke-width="0.5" stroke-dasharray="3,2"/>
+            <line x1="150" y1="75" x2="150" y2="175" stroke="#059669" stroke-width="0.5"/>
+            <text x="150" y="128" text-anchor="middle" fill="#059669" font-size="8" font-family="sans-serif">FIELD</text>
+
+            <!-- Seating sections (ellipse rings) animated -->
+            <!-- Lower sections -->
+            <ellipse id="s-a1" cx="150" cy="125" rx="85" ry="67" fill="none" stroke="#10b981" stroke-width="18" stroke-opacity="0.7" onclick="clickSection('A1-Lower')"/>
+            <!-- Notch for each section (simulate segments via clip) -->
+
+            <!-- Section labels -->
+            <text x="150" y="52" text-anchor="middle" fill="#0f172a" font-size="8" font-family="sans-serif" font-weight="bold">A2 - UPPER</text>
+            <text x="150" y="200" text-anchor="middle" fill="#0f172a" font-size="8" font-family="sans-serif" font-weight="bold">A1 - LOWER</text>
+            <text x="28" y="130" text-anchor="middle" fill="#0f172a" font-size="8" font-family="sans-serif" font-weight="bold">B1</text>
+            <text x="272" y="130" text-anchor="middle" fill="#0f172a" font-size="8" font-family="sans-serif" font-weight="bold">B2</text>
+            <text x="150" y="130" text-anchor="middle" fill="#0f172a" font-size="7" font-family="sans-serif">C-FAM</text>
+
+            <!-- Section arcs using paths -->
+            <!-- NORTH UPPER - A2 -->
+            <path id="sec-A2" d="M 30,80 A 140,110 0 0 1 270,80 L 235,95 A 100,78 0 0 0 65,95 Z"
+              fill="#f97316" fill-opacity="0.65" stroke="#0b1120" stroke-width="0.5" style="cursor:pointer" onclick="clickSection('A2-Upper')"/>
+            <!-- SOUTH LOWER - A1 -->
+            <path id="sec-A1" d="M 30,170 A 140,110 0 0 0 270,170 L 235,155 A 100,78 0 0 1 65,155 Z"
+              fill="#10b981" fill-opacity="0.65" stroke="#0b1120" stroke-width="0.5" style="cursor:pointer" onclick="clickSection('A1-Lower')"/>
+            <!-- WEST - B1 -->
+            <path id="sec-B1" d="M 30,80 A 140,110 0 0 0 30,170 L 65,155 A 100,78 0 0 1 65,95 Z"
+              fill="#ef4444" fill-opacity="0.65" stroke="#0b1120" stroke-width="0.5" style="cursor:pointer" onclick="clickSection('B1-Upper')"/>
+            <!-- EAST - B2 -->
+            <path id="sec-B2" d="M 270,80 A 140,110 0 0 1 270,170 L 235,155 A 100,78 0 0 0 235,95 Z"
+              fill="#f59e0b" fill-opacity="0.65" stroke="#0b1120" stroke-width="0.5" style="cursor:pointer" onclick="clickSection('B2-Upper')"/>
+            <!-- CENTER FAMILY - C -->
+            <ellipse id="sec-C" cx="150" cy="125" rx="40" ry="29" fill="#10b981" fill-opacity="0" stroke="none"/>
+
+            <!-- Pulsing hotspot -->
+            <circle id="hotspot" cx="30" cy="125" r="8" fill="none" stroke="#ef4444" stroke-width="2" opacity="0.8">
+              <animate attributeName="r" from="6" to="14" dur="1.5s" repeatCount="indefinite"/>
+              <animate attributeName="opacity" from="0.9" to="0" dur="1.5s" repeatCount="indefinite"/>
+            </circle>
+            <circle cx="30" cy="125" r="5" fill="#ef4444" opacity="0.9"/>
+
+            <!-- Section info popup -->
+            <g id="sec-popup" opacity="0">
+              <rect x="85" y="108" width="130" height="34" rx="6" fill="#ffffff" stroke="#e2e8f0"/>
+              <text id="sec-popup-title" x="150" y="122" text-anchor="middle" fill="#0f172a" font-size="9" font-weight="bold" font-family="sans-serif">Section A2 – Upper</text>
+              <text id="sec-popup-val" x="150" y="134" text-anchor="middle" fill="#d97706" font-size="8" font-family="sans-serif">Demand: HIGH · 4,120 cups active</text>
+            </g>
+          </svg>
+        </div>
+        <div class="heat-legend">
+          <span>Low</span>
+          <div class="heat-bar"></div>
+          <span>Critical</span>
+        </div>
+        <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
+          <span style="font-size:10px; background:rgba(16,185,129,0.12); color:var(--green); padding:2px 8px; border-radius:8px; border:1px solid rgba(16,185,129,0.3)">● LOW</span>
+          <span style="font-size:10px; background:rgba(245,158,11,0.12); color:var(--med); padding:2px 8px; border-radius:8px; border:1px solid rgba(245,158,11,0.3)">● MEDIUM</span>
+          <span style="font-size:10px; background:rgba(249,115,22,0.12); color:var(--high); padding:2px 8px; border-radius:8px; border:1px solid rgba(249,115,22,0.3)">● HIGH</span>
+          <span style="font-size:10px; background:rgba(239,68,68,0.12); color:var(--crit); padding:2px 8px; border-radius:8px; border:1px solid rgba(239,68,68,0.3)">● CRITICAL</span>
+        </div>
+      </div>
+
+      <!-- Right charts -->
+      <div style="display:flex; flex-direction:column; gap:18px;">
+        <!-- Beverage Trend -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Beverage Trend — Today</div>
+              <div class="card-sub">Total cups consumed per hour</div>
+            </div>
+            <span class="card-badge badge-now">Today</span>
+          </div>
+          <canvas id="trendChart" height="100"></canvas>
+        </div>
+
+        <!-- Drink Types + Queue Forecast -->
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Top Beverage Types</div>
+            </div>
+            <canvas id="drinkChart" height="120"></canvas>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Queue Forecast</div>
+              <div class="card-sub">Next 60 min</div>
+            </div>
+            <div class="forecast-bars" id="forecast-bars">
+              <div class="forecast-row">
+                <div class="forecast-label">Beverages</div>
+                <div class="forecast-bar-wrap"><div class="forecast-bar-fill" style="width:80%; background:var(--orange)"></div></div>
+                <div class="forecast-val" style="color:var(--orange)">12 min</div>
+              </div>
+              <div class="forecast-row">
+                <div class="forecast-label">Toilets</div>
+                <div class="forecast-bar-wrap"><div class="forecast-bar-fill" style="width:90%; background:var(--crit)"></div></div>
+                <div class="forecast-val" style="color:var(--crit)">15 min</div>
+              </div>
+              <div class="forecast-row">
+                <div class="forecast-label">Merch</div>
+                <div class="forecast-bar-wrap"><div class="forecast-bar-fill" style="width:25%; background:var(--green)"></div></div>
+                <div class="forecast-val" style="color:var(--green)">3 min</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ROW 3: Section Table + Alerts + Sustainability -->
+    <div class="grid-3">
+      <!-- Section Performance -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Section Performance</div>
+            <div class="card-sub">Top sections by consumption rate</div>
+          </div>
+        </div>
+        <table class="section-table">
+          <thead>
+            <tr>
+              <th>Section</th>
+              <th>Active Cups</th>
+              <th>Bev/hr</th>
+              <th>Wait</th>
+              <th>Demand</th>
+              <th>Trend</th>
+            </tr>
+          </thead>
+          <tbody id="section-tbody">
+            <tr>
+              <td><strong>B1 – Upper</strong></td>
+              <td id="s-b1-cups">3,842</td>
+              <td>6,230</td>
+              <td>2.8 min</td>
+              <td><span class="demand-pill d-crit">CRITICAL</span></td>
+              <td class="trend-up">↑↑</td>
+            </tr>
+            <tr>
+              <td><strong>A2 – Upper</strong></td>
+              <td id="s-a2-cups">4,120</td>
+              <td>6,812</td>
+              <td>3.1 min</td>
+              <td><span class="demand-pill d-high">HIGH</span></td>
+              <td class="trend-up">↑</td>
+            </tr>
+            <tr>
+              <td><strong>A1 – Lower</strong></td>
+              <td id="s-a1-cups">2,987</td>
+              <td>4,210</td>
+              <td>2.4 min</td>
+              <td><span class="demand-pill d-low">LOW</span></td>
+              <td class="trend-down">↓</td>
+            </tr>
+            <tr>
+              <td><strong>B2 – Upper</strong></td>
+              <td id="s-b2-cups">3,105</td>
+              <td>4,532</td>
+              <td>3.6 min</td>
+              <td><span class="demand-pill d-med">MEDIUM</span></td>
+              <td class="trend-up">↑</td>
+            </tr>
+            <tr>
+              <td><strong>C – Family</strong></td>
+              <td id="s-c-cups">2,210</td>
+              <td>3,145</td>
+              <td>2.1 min</td>
+              <td><span class="demand-pill d-low">LOW</span></td>
+              <td class="trend-down">↓</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Live Alerts -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Live Alerts</div>
+            <div class="card-sub">Real-time operational flags</div>
+          </div>
+          <span class="card-badge" style="background:rgba(239,68,68,0.15);color:var(--red);border:1px solid rgba(239,68,68,0.3)">4 Active</span>
+        </div>
+        <div class="alert-list" id="alerts-list">
+          <div class="alert-item critical">
+            <div class="alert-icon-wrap">🚨</div>
+            <div class="alert-content">
+              <div class="alert-title">Section B1 – Beverage Critical</div>
+              <div class="alert-desc">Stock predicted to run out in 6 min · Section 103</div>
+            </div>
+            <div class="alert-time">Now</div>
+          </div>
+          <div class="alert-item warning">
+            <div class="alert-icon-wrap">🚻</div>
+            <div class="alert-content">
+              <div class="alert-title">Toilets 103 – Cleaning Required</div>
+              <div class="alert-desc">High cup activity detected nearby · ETA if no action: 8 min</div>
+            </div>
+            <div class="alert-time">2 min ago</div>
+          </div>
+          <div class="alert-item warning">
+            <div class="alert-icon-wrap">🍔</div>
+            <div class="alert-content">
+              <div class="alert-title">Food Kiosk 104 – Queue Spike</div>
+              <div class="alert-desc">Queue length increasing · Current wait 9 min</div>
+            </div>
+            <div class="alert-time">4 min ago</div>
+          </div>
+          <div class="alert-item info">
+            <div class="alert-icon-wrap">📊</div>
+            <div class="alert-content">
+              <div class="alert-title">High Demand Predicted – A2</div>
+              <div class="alert-desc">Bathrooms – Sections A2, A3 · Forecast spike in 15 min</div>
+            </div>
+            <div class="alert-time">6 min ago</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right column: Sustainability + Recommended Actions -->
+      <div style="display:flex; flex-direction:column; gap:18px;">
+        <!-- Sustainability -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Sustainability Impact</div>
+            <div class="card-sub">vs single-use · Today</div>
+          </div>
+          <div class="sustain-grid">
+            <div class="sustain-item">
+              <div class="sustain-num" id="s-cups">12,843</div>
+              <div class="sustain-label">Cups returned</div>
+              <div class="sustain-bar"><div class="sustain-fill" style="width:72%"></div></div>
+            </div>
+            <div class="sustain-item">
+              <div class="sustain-num" style="color:var(--accent)">~620<span style="font-size:12px">kg</span></div>
+              <div class="sustain-label">Waste avoided</div>
+              <div class="sustain-bar"><div class="sustain-fill" style="width:58%; background:var(--accent)"></div></div>
+            </div>
+            <div class="sustain-item">
+              <div class="sustain-num" style="color:var(--gold)">~1.2<span style="font-size:12px">t</span></div>
+              <div class="sustain-label">CO₂ avoided</div>
+              <div class="sustain-bar"><div class="sustain-fill" style="width:45%; background:var(--gold)"></div></div>
+            </div>
+          </div>
+          <div style="margin-top:12px; padding:8px; background:rgba(16,185,129,0.06); border:1px solid rgba(16,185,129,0.15); border-radius:6px; font-size:11px; color:var(--green); text-align:center;">
+            ♻️ 89% return rate — 3rd consecutive record
+          </div>
+        </div>
+
+        <!-- Recommended Actions -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Recommended Actions</div>
+          </div>
+          <div class="action-grid">
+            <div class="action-item">
+              <div class="action-icon">🧹</div>
+              <div class="action-text">
+                <strong>Send cleaning</strong>
+                <span>Section 103 toilets</span>
+              </div>
+              <button class="action-btn" onclick="dispatch(this)">Dispatch</button>
+            </div>
+            <div class="action-item">
+              <div class="action-icon">🍺</div>
+              <div class="action-text">
+                <strong>Open extra bar</strong>
+                <span>Section B1 East</span>
+              </div>
+              <button class="action-btn" onclick="dispatch(this)">Assign</button>
+            </div>
+            <div class="action-item">
+              <div class="action-icon">🍔</div>
+              <div class="action-text">
+                <strong>Restock Kiosk 104</strong>
+                <span>Food & beverages</span>
+              </div>
+              <button class="action-btn" onclick="dispatch(this)">Task</button>
+            </div>
+            <div class="action-item">
+              <div class="action-icon">👮</div>
+              <div class="action-text">
+                <strong>Review staffing</strong>
+                <span>Next 20 min</span>
+              </div>
+              <button class="action-btn secondary" onclick="dispatch(this)">View Plan</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ROW 4: Data Sources + Footer -->
+    <div class="card" style="display:flex; align-items:center; gap:30px; padding:14px 20px;">
+      <div style="display:flex; align-items:center; gap:8px; font-size:11px; color:var(--muted);">
+        <span style="font-size:16px;">🥤</span>
+        <div><strong style="color:var(--text); display:block;">Data Sources</strong>Smart Cups · Cup Holders · Sensors · POS · Facilities</div>
+      </div>
+      <div style="width:1px; height:30px; background:var(--border);"></div>
+      <div style="display:flex; align-items:center; gap:8px; font-size:11px; color:var(--muted);">
+        <span style="font-size:16px;">🔒</span>
+        <div><strong style="color:var(--text); display:block;">Privacy First</strong>100% anonymous · No personal data · Aggregated insights only</div>
+      </div>
+      <div style="width:1px; height:30px; background:var(--border);"></div>
+      <div style="display:flex; align-items:center; gap:8px; font-size:11px; color:var(--muted);">
+        <span style="font-size:16px;">♻️</span>
+        <div><strong style="color:var(--text); display:block;">Sustainability Impact</strong>Cups returned 72% · Waste reduced · Reuse maximised</div>
+      </div>
+      <div style="margin-left:auto; text-align:right; font-size:10px; color:var(--muted);">
+        <div style="color:var(--accent); font-weight:700; font-size:12px;">SmartCup v1.0</div>
+        <div>Powered by Brisbane 2032 Smart Stadium Network</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// =============================================
+// CHART.JS SETUP
+// =============================================
+
+Chart.defaults.color = '#64748b';
+Chart.defaults.borderColor = '#e2e8f0';
+Chart.defaults.font.family = "'Segoe UI', system-ui, sans-serif";
+
+// --- BEVERAGE TREND CHART ---
+const trendLabels = ['10am','11am','12pm','1pm','2pm','3pm','4pm','5pm','6pm','7pm','8pm','Now'];
+const trendData   = [2800, 4200, 6100, 8400, 10200, 9800, 12400, 15600, 18200, 22000, 28000, 46230];
+const trendPredicted = [null,null,null,null,null,null,null,null,null,null,null,46230,51000,54000];
+const trendLabelsFull = ['10am','11am','12pm','1pm','2pm','3pm','4pm','5pm','6pm','7pm','8pm','Now','+1hr','+2hr'];
+
+const trendCtx = document.getElementById('trendChart').getContext('2d');
+const trendGrad = trendCtx.createLinearGradient(0, 0, 0, 120);
+trendGrad.addColorStop(0, 'rgba(2,132,199,0.2)');
+trendGrad.addColorStop(1, 'rgba(2,132,199,0.0)');
+
+const trendChart = new Chart(trendCtx, {
+  type: 'line',
+  data: {
+    labels: trendLabelsFull,
+    datasets: [
+      {
+        label: 'Beverages Consumed',
+        data: trendData.concat([null,null]),
+        borderColor: '#0284c7',
+        backgroundColor: trendGrad,
+        borderWidth: 2.5,
+        pointRadius: 3,
+        pointBackgroundColor: '#0284c7',
+        tension: 0.4,
+        fill: true
+      },
+      {
+        label: 'Forecast',
+        data: trendPredicted,
+        borderColor: '#f59e0b',
+        backgroundColor: 'rgba(245,158,11,0.08)',
+        borderWidth: 2,
+        borderDash: [5,4],
+        pointRadius: 2,
+        pointBackgroundColor: '#f59e0b',
+        tension: 0.4,
+        fill: false
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    animation: { duration: 800 },
+    plugins: {
+      legend: { display: true, position: 'top', labels: { boxWidth: 12, font: { size: 10 } } },
+      tooltip: { mode: 'index', intersect: false }
+    },
+    scales: {
+      x: { grid: { color: '#f1f5f9' }, ticks: { font: { size: 9 } } },
+      y: {
+        grid: { color: '#f1f5f9' },
+        ticks: { font: { size: 9 }, callback: v => (v/1000).toFixed(0)+'k' }
+      }
+    }
+  }
+});
+
+// --- DRINK TYPE DONUT CHART ---
+const drinkCtx = document.getElementById('drinkChart').getContext('2d');
+const drinkChart = new Chart(drinkCtx, {
+  type: 'doughnut',
+  data: {
+    labels: ['Water', 'Soft Drinks', 'Beer', 'Other'],
+    datasets: [{
+      data: [42, 28, 18, 12],
+      backgroundColor: ['#00c6ff','#7c3aed','#f59e0b','#475569'],
+      borderColor: '#1a2235',
+      borderWidth: 3,
+      hoverOffset: 6
+    }]
+  },
+  options: {
+    responsive: true,
+    cutout: '68%',
+    plugins: {
+      legend: { position: 'right', labels: { boxWidth: 10, font: { size: 10 }, padding: 8 } },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed}%` } }
+    }
+  }
+});
+
+// =============================================
+// LIVE DATA SIMULATION
+// =============================================
+
+let ticker = 0;
+
+function fuzz(val, pct=0.02) {
+  return Math.round(val * (1 + (Math.random()-0.5)*pct));
+}
+
+function updateLiveData() {
+  ticker++;
+
+  // Time
+  document.getElementById('live-time').textContent =
+    new Date().toLocaleTimeString('en-AU', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+
+  // KPI Cups
+  const cups = fuzz(28450, 0.015);
+  document.getElementById('kpi-cups').textContent = cups.toLocaleString();
+
+  // KPI Beverages
+  const bev = fuzz(46230 + ticker*8, 0.01);
+  document.getElementById('kpi-bev').textContent = bev.toLocaleString();
+
+  // Wait time
+  const wait = (3.4 + (Math.random()-0.5)*0.4).toFixed(1);
+  document.getElementById('kpi-wait').innerHTML = `${wait}<span style="font-size:13px;font-weight:400;color:var(--muted)">min</span>`;
+
+  // Cups returned
+  const ret = Math.min(89, fuzz(72, 0.02));
+  document.getElementById('kpi-ret').innerHTML = `${ret}<span style="font-size:14px;font-weight:400;color:var(--muted)">%</span>`;
+
+  // Sustainability cups returned
+  document.getElementById('s-cups').textContent = fuzz(12843 + ticker*5, 0.01).toLocaleString();
+
+  // Section counts
+  const secs = ['b1','a2','a1','b2','c'];
+  const bases = [3842, 4120, 2987, 3105, 2210];
+  secs.forEach((s,i) => {
+    const el = document.getElementById(`s-${s}-cups`);
+    if (el) el.textContent = fuzz(bases[i], 0.015).toLocaleString();
+  });
+
+  // Update trend chart with slight drift
+  if (ticker % 5 === 0) {
+    const lastVal = trendChart.data.datasets[0].data[11];
+    trendChart.data.datasets[0].data[11] = fuzz(lastVal, 0.015);
+    trendChart.update('none');
+  }
+
+  // Rotate restroom demand text
+  const demands = ['HIGH','HIGH','HIGH','MEDIUM','HIGH','CRITICAL'];
+  const colors = ['var(--orange)','var(--orange)','var(--orange)','var(--med)','var(--orange)','var(--crit)'];
+  const di = ticker % demands.length;
+  document.getElementById('kpi-rest').textContent = demands[di];
+  document.getElementById('kpi-rest').style.color = colors[di];
+
+  // Animate section colors slightly
+  animateStadium();
+}
+
+function animateStadium() {
+  // Slight pulsing opacity on critical section
+  const b1 = document.getElementById('sec-B1');
+  const opacity = 0.55 + Math.sin(Date.now()/600)*0.15;
+  if (b1) b1.setAttribute('fill-opacity', opacity);
+}
+
+// Live data updates
+setInterval(updateLiveData, 2000);
+updateLiveData();
+
+// =============================================
+// INTERACTIONS
+// =============================================
+
+function setNav(el) {
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function updateVenue(val) {
+  const venues = {
+    suncorp: 'Athletics Day 3',
+    gabba: 'Football Semis',
+    cbus: 'Rugby Sevens',
+    sunshine: 'Volleyball Day 2'
+  };
+  document.querySelector('.event-tag').textContent = '🏅 BRISBANE 2032 — ' + (venues[val] || 'Event');
+}
+
+function clickSection(name) {
+  const popup = document.getElementById('sec-popup');
+  const title = document.getElementById('sec-popup-title');
+  const val = document.getElementById('sec-popup-val');
+  const data = {
+    'A1-Lower': { demand: 'LOW', cups: '2,987' },
+    'A2-Upper': { demand: 'HIGH', cups: '4,120' },
+    'B1-Upper': { demand: 'CRITICAL', cups: '3,842' },
+    'B2-Upper': { demand: 'MEDIUM', cups: '3,105' }
+  };
+  const d = data[name] || { demand: 'LOW', cups: '2,210' };
+  title.textContent = `Section ${name.replace('-',' – ')}`;
+  val.textContent = `Demand: ${d.demand} · ${d.cups} cups active`;
+  popup.setAttribute('opacity', '1');
+  setTimeout(() => popup.setAttribute('opacity', '0'), 3000);
+}
+
+function dispatch(btn) {
+  btn.textContent = '✓ Done';
+  btn.classList.add('dispatched');
+  btn.style.background = 'var(--green)';
+  setTimeout(() => {
+    btn.textContent = 'Dispatch';
+    btn.classList.remove('dispatched');
+    btn.style.background = '';
+  }, 3000);
+}
+
+// =============================================
+// ROTATING ALERT TICKER
+// =============================================
+const alertMessages = [
+  '<strong>CRITICAL — Section B1:</strong> <span>Beverage stockout predicted in 6 min · Food Kiosk 104 queue exceeding 12 min · </span><strong>4 actions pending</strong>',
+  '<strong>NOTICE — Halftime in 8 min:</strong> <span>Predictive model shows 340% increase in F&B demand expected · Pre-deploy staff now</span>',
+  '<strong>UPDATE — Toilets 103:</strong> <span>Cleaning team dispatched · ETA 3 min · Estimated pressure relief: 85%</span>',
+  '<strong>CRITICAL — Section B1:</strong> <span>Beverage stockout predicted in 6 min · Food Kiosk 104 queue exceeding 12 min · </span><strong>4 actions pending</strong>',
+];
+let alertIdx = 0;
+setInterval(() => {
+  alertIdx = (alertIdx+1) % alertMessages.length;
+  const banner = document.getElementById('alert-banner');
+  banner.innerHTML = '<div class="alert-icon">🚨</div><div>' + alertMessages[alertIdx] + '</div>';
+  banner.classList.add('fade-in');
+  setTimeout(() => banner.classList.remove('fade-in'), 500);
+}, 8000);
+</script>
+</body>
+</html>
